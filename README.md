@@ -35,6 +35,20 @@ twice does no harm.
 
 Add `-Sonar` (`--sonar` in bash) to also start SonarQube.
 
+## 3. Run a microservice against them
+
+```powershell
+./run.ps1 ..\CodeDesignPlus.Net.Microservice.Catalogs\src\entrypoints\CodeDesignPlus.Net.Microservice.Catalogs.Rest
+```
+
+.NET reads every environment variable with a double underscore (`VAULT__ADDRESS`, `RABBITMQ__HOST`,
+`GRPCCLIENTS__USER`...) as configuration, and it wins over `appsettings.Development.json`. A machine with such
+variables, for example pointing to a cluster, would run the microservice against those servers.
+
+`run.ps1` starts `dotnet run` without those variables and with `ASPNETCORE_ENVIRONMENT=Development`, only for that
+process. Your machine and your terminal keep their variables. Use `-Keep NAME` to keep one, and pass `--no-build` or
+other `dotnet run` arguments at the end.
+
 ## Services
 
 | Service | Address | Credentials |
