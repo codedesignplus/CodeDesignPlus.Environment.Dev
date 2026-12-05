@@ -4,7 +4,7 @@ set -e # Exit immediately if a command fails
 
 sudo apt update
 sudo apt upgrade -y
-sudo apt install curl
+sudo apt install -y curl wget gpg lsb-release
 
 echo "---------------------------------"
 echo "STARTING INSTALLATION SCRIPT"
@@ -14,6 +14,10 @@ echo "---------------------------------"
 # 1 - Installing Node.js
 # ---------------------------------
 echo "1 - Installing Node.js"
+export NVM_DIR="$HOME/.nvm"
+# nvm is a shell function, not a command: load it before checking.
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
 if ! command -v nvm &> /dev/null; then
     echo "NVM is not installed. Installing..."
     curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
@@ -40,15 +44,21 @@ npm -v
 # 2 - Installing .NET SDK
 # ---------------------------------
 echo "2 - Installing .NET SDK"
-if ! command -v dotnet &> /dev/null; then
-    echo ".NET SDK is not installed. Installing..."
+export DOTNET_ROOT=$HOME/.dotnet
+export PATH=$PATH:$DOTNET_ROOT:$DOTNET_ROOT/tools
+
+if ! dotnet --list-sdks 2> /dev/null | grep -q '^10\.'; then
+    echo ".NET 10 SDK is not installed. Installing..."
     wget https://dot.net/v1/dotnet-install.sh -O dotnet-install.sh
     chmod +x ./dotnet-install.sh
-    ./dotnet-install.sh --channel 9.0
-    export DOTNET_ROOT=$HOME/.dotnet
-    export PATH=$PATH:$DOTNET_ROOT
+    ./dotnet-install.sh --channel 10.0
+    rm dotnet-install.sh
+    grep -q 'DOTNET_ROOT=' ~/.bashrc || cat >> ~/.bashrc <<'PROFILE'
+export DOTNET_ROOT=$HOME/.dotnet
+export PATH=$PATH:$DOTNET_ROOT:$DOTNET_ROOT/tools
+PROFILE
 else
-    echo ".NET SDK is already installed."
+    echo ".NET 10 SDK is already installed."
 fi
 
 dotnet --version
@@ -98,7 +108,7 @@ if ! command -v k6 &> /dev/null; then
     sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
     echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
     sudo apt-get update
-    sudo apt-get install k6
+    sudo apt-get install -y k6
 else
     echo "k6 is already installed."
 fi
@@ -110,13 +120,13 @@ echo "7 - Installing Docker"
 if ! command -v docker &> /dev/null; then
     echo "Docker is not installed. Installing..."
     sudo apt-get update
-    sudo apt-get install ca-certificates curl
+    sudo apt-get install -y ca-certificates curl
     sudo install -m 0755 -d /etc/apt/keyrings
     sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
     sudo chmod a+r /etc/apt/keyrings/docker.asc
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
     sudo apt-get update
-    sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 else
   echo "Docker is already installed."
 fi
@@ -129,9 +139,20 @@ if ! command -v vault &> /dev/null; then
   echo "HashiCorp Vault is not installed. Installing..."
   wget -O - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
-  sudo apt update && sudo apt install vault
+  sudo apt update && sudo apt install -y vault
 else
   echo "HashiCorp Vault is already installed."
+fi
+
+# ---------------------------------
+# 8.1 - Installing PowerShell (the config-vault.ps1 scripts need 7.3 or later; up.sh uses config-vault.sh)
+# ---------------------------------
+echo "8.1 - Installing PowerShell"
+if ! command -v pwsh &> /dev/null; then
+  echo "PowerShell is not installed. Installing..."
+  sudo snap install powershell --classic
+else
+  echo "PowerShell is already installed."
 fi
 
 # ---------------------------------
@@ -158,4 +179,5 @@ fi
 
 echo "---------------------------------"
 echo "INSTALLATION SCRIPT FINISHED"
+echo "Open a new terminal and start the local resources with ./up.sh"
 echo "---------------------------------"
